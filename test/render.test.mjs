@@ -71,14 +71,18 @@ async function loadClient(options = {}) {
   const source = await readFile(join(ROOT, 'client.js'), 'utf8')
   const captured = {}
   const styles = []
-  const sandbox = {
-    window: {
-      __ModuleLoader__: {
-        load(options) {
-          captured.options = options
-        },
+  const win = {
+    __ModuleLoader__: {
+      load(options) {
+        captured.options = options
       },
     },
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  if (options.storage !== undefined) win.localStorage = options.storage
+  const sandbox = {
+    window: win,
     document: {
       createElement: () => {
         const node = { textContent: '', remove() {} }
@@ -178,18 +182,71 @@ test('client.js: словари en и ru совпадают по ключам', 
 test('client.js: секция регистрируется только для своего плагина', async () => {
   const { injected, registered } = await loadClient()
   assert.ok(injected.includes('plugins.detail.section'))
-  assert.equal(registered.length, 1)
-  const { options, component } = registered[0]
-  assert.equal(options.name, 'plugins.detail.section')
+  assert.ok(injected.includes('main'), 'main-панель объявлена')
+  assert.ok(injected.includes('sidebar.panellist'), 'строка левой панели объявлена')
+  const detail = registered.find((item) => item.options.name === 'plugins.detail.section')
+  assert.ok(detail, 'секция plugins.detail.section зарегистрирована')
+  const { options, component } = detail
   assert.equal(options.id, 'dsh-github-safe-detail')
   assert.equal(options.locale, 'githubSafe')
   assert.equal(component({ subject: { kind: 'bundle', pkg: { name: 'dsh-other' } } }), null)
   assert.equal(component({ subject: { id: 'dsh-other' } }), null)
 })
 
+test('client.js: main-панель и строка sidebar.panellist по контракту (№35)', async () => {
+  const { registered } = await loadClient()
+  const main = registered.find((item) => item.options.name === 'main')
+  assert.ok(main, 'main-панель зарегистрирована')
+  assert.equal(main.options.key, 'plugin-github-safe', 'ключ main — plugin-github-safe')
+  const panel = main.component({})
+  assert.equal(panel?.props?.['data-dsgh-panel'], 'panel', 'панель помечена data-атрибутом')
+  assert.equal(panel.props.style.overflowY, 'auto', 'панель прокручивается')
+  assert.equal(panel.props.style.minHeight, 0, 'min-height:0 для flex-ребёнка')
+
+  const row = registered.find((item) => item.options.name === 'sidebar.panellist')
+  assert.ok(row, 'строка левой панели зарегистрирована при закреплённой панели')
+  assert.equal(row.options.id, 'plugin-github-safe', 'id строки — plugin-github-safe')
+  assert.equal(row.options.order, 31, 'порядок строки')
+  assert.equal(row.options.locale, 'githubSafe')
+  assert.equal(typeof row.options.label, 'function')
+  assert.equal(row.options.label(), 'githubSafe.panelLabel', 'подпись из словаря')
+  const icon = row.component({ size: 18 })
+  assert.equal(icon.type, 'span')
+  assert.equal(icon.props['data-dsgh-icon'], 'sidebar')
+  assert.equal(icon.props.children, '🔐', 'иконка строки — эмодзи плагина')
+  assert.equal(icon.props.style.fontSize, 17, 'эмодзи масштабируется под size')
+})
+
+test('client.js: откреплённая панель убирает строку, но main остаётся', async () => {
+  let raw = JSON.stringify({ visible: [], pinned: [] })
+  const storage = {
+    getItem: (key) => (key === 'dsh-polish:panel-visibility' ? raw : null),
+    setItem: () => {},
+    removeItem: () => {},
+  }
+  const { registered } = await loadClient({ storage })
+  assert.ok(
+    registered.some((item) => item.options.name === 'main' && item.options.key === 'plugin-github-safe'),
+    'main-панель регистрируется всегда',
+  )
+  assert.equal(
+    registered.filter((item) => item.options.name === 'sidebar.panellist').length,
+    0,
+    'откреплённая панель не попадает в левую панель',
+  )
+
+  raw = JSON.stringify({ visible: ['github-safe'], pinned: ['github-safe'] })
+  const pinned = await loadClient({ storage })
+  assert.equal(
+    pinned.registered.filter((item) => item.options.name === 'sidebar.panellist').length,
+    1,
+    'закреплённая панель видна в левой панели',
+  )
+})
+
 test('client.js: сводка в списке плагинов рисуется без ошибок', async () => {
   const { registered } = await loadClient()
-  const { component } = registered[0]
+  const { component } = registered.find((item) => item.options.name === 'plugins.detail.section')
   const element = component({ subject: { kind: 'bundle', pkg: { name: 'dsh-github-safe' } }, view: 'summary' })
   assert.notEqual(element, null)
   const labels = texts(render(element)).join(' ')
@@ -206,7 +263,7 @@ test('client.js: плашка обновления называет плагин
   const ru = locales[0].dictionaries.ru
   assert.equal(`${ru.pageTitle}: ${ru.updateAvailable}`, 'Доступ к GitHub: доступно обновление')
 
-  const { component } = registered[0]
+  const { component } = registered.find((item) => item.options.name === 'plugins.detail.section')
   const subject = { subject: { kind: 'bundle', pkg: { name: 'dsh-github-safe' } } }
 
   // Сводка в списке плагинов: чип называет плагин и показывает обе версии.
@@ -231,7 +288,7 @@ test('client.js: плашка обновления называет плагин
 
 test('client.js: страница оформлена по единому стилю', async () => {
   const { registered, styles } = await loadClient()
-  const { component } = registered[0]
+  const { component } = registered.find((item) => item.options.name === 'plugins.detail.section')
   const element = component({ subject: { kind: 'bundle', pkg: { name: 'dsh-github-safe' } } })
   assert.notEqual(element, null)
   const tree = render(element)
@@ -282,16 +339,26 @@ test('client.js: страница оформлена по единому сти�
   assert.equal(input.props.type, 'password')
   assert.equal(typeof input.props.onChange, 'function', 'ввод токена работает')
   assert.equal(typeof input.props.onKeyDown, 'function')
-  assert.ok(input.props.style.height === 34 && input.props.style.borderRadius === 9, 'поле 34/9')
+  assert.equal(input.props.style.height, 34, 'поле 34 (№36)')
+  assert.equal(input.props.style.borderRadius, 9, 'радиус поля 9 (№36)')
+  assert.equal(input.props.style.boxSizing, 'border-box', 'высота поля не раздувается рамкой')
+  assert.equal(typeof input.props.title, 'string', 'у поля есть подсказка (№37)')
 
   const save = all.find(node => node.type === 'button' && texts(node).join('') === 'githubSafe.save')
   assert.ok(save, 'кнопка сохранения')
   assert.equal(typeof save.props.onClick, 'function', 'сохранение подключено')
   assert.equal(save.props.disabled, true, 'пустой ввод не сохраняется')
+  assert.equal(save.props.title, 'githubSafe.saveTitle', 'подсказка у «Сохранить» (№37)')
 
   const check = all.find(node => node.type === 'button' && texts(node).join('') === 'githubSafe.again')
   assert.ok(check, 'кнопка «Проверить снова»')
   assert.equal(typeof check.props.onClick, 'function', 'проверка токена подключена')
+  assert.equal(check.props.title, 'githubSafe.checkTitle', 'подсказка у проверки (№37)')
+
+  // №38: длинные абзацы выровнены по ширине, переносы по слогам.
+  const justified = all.filter(node => node.props?.style?.textAlign === 'justify')
+  assert.ok(justified.length >= 4, `абзацев с justify: ${justified.length}`)
+  for (const node of justified) assert.equal(node.props.style.hyphens, 'auto')
 
   // Секции инструкции, запретов и политики — с таблицей прав и ссылкой на GitHub.
   const labels = all.map(node => node.props?.['aria-label']).filter(Boolean)

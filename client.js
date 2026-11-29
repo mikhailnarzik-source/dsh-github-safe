@@ -21,15 +21,34 @@ window.__ModuleLoader__.load({
     const REF = 'GITHUB_TOKEN';
     const VERIFY_PATH = '/api/github-safe/verify';
     const UPDATE_PATH = '/api/github-safe/update';
+    /**
+     * Своя панель в левой панели: по контракту (п.10 гайда) ключ `main` и id
+     * строки `sidebar.panellist` совпадают — `plugin-github-safe`. Строка живёт
+     * в состоянии «Оформления интерфейса» под id плагина `github-safe`.
+     */
+    const PANEL_ID = 'plugin-github-safe';
+    const PANEL_STATE_ID = 'github-safe';
+    const PANEL_ORDER = 31;
+    const PANEL_EMOJI = '🔐';
+    const PANEL_STATE_KEY = 'dsh-polish:panel-visibility';
+    const PANELS_CHANGED_EVENT = 'dsh-polish:panels-changed';
     const short = (sha) => (sha === null || sha === undefined ? '?' : String(sha).slice(0, 7));
 
     const en = {
       title: 'GitHub',
+      panelLabel: 'GitHub',
       summarySet: 'Token configured',
       summaryUnset: 'Token not configured',
       pageTitle: 'GitHub access',
       pageSubtitle: 'Personal access token for the GitHub REST API, kept in the DSH credential store',
       refresh: 'Refresh',
+      refreshTitle: 'Re-read the token state and check it with GitHub again',
+      saveTitle: 'Save the token into the DSH credential store',
+      clearTitle: 'Remove the stored token from the DSH credential store',
+      checkTitle: 'Ask GitHub to verify the stored token again',
+      inputTitle: 'Write-only field: the stored token is never shown, only replaced',
+      updateButtonTitle: 'Reinstall the plugin from GitHub',
+      linkTitle: 'Open GitHub token settings in a new tab',
       refreshing: 'Refreshing…',
       tokenSection: 'Access token',
       tokenLabel: 'Personal access token',
@@ -89,11 +108,19 @@ window.__ModuleLoader__.load({
 
     const ru = {
       title: 'GitHub',
+      panelLabel: 'GitHub',
       summarySet: 'Токен настроен',
       summaryUnset: 'Токен не настроен',
       pageTitle: 'Доступ к GitHub',
       pageSubtitle: 'Personal access token для REST API GitHub, хранится в хранилище секретов DSH',
       refresh: 'Обновить',
+      refreshTitle: 'Перечитать состояние токена и снова проверить его на GitHub',
+      saveTitle: 'Сохранить токен в хранилище секретов DSH',
+      clearTitle: 'Удалить сохранённый токен из хранилища секретов DSH',
+      checkTitle: 'Попросить GitHub ещё раз проверить сохранённый токен',
+      inputTitle: 'Поле только для записи: сохранённый токен не показывается, его можно лишь заменить',
+      updateButtonTitle: 'Переустановить плагин из GitHub',
+      linkTitle: 'Открыть настройки токенов GitHub в новой вкладке',
       refreshing: 'Обновляю…',
       tokenSection: 'Токен доступа',
       tokenLabel: 'Personal access token',
@@ -225,6 +252,8 @@ window.__ModuleLoader__.load({
         fontWeight: 400,
         lineHeight: '18px',
         color: 'var(--dsw-alias-label-secondary)',
+        textAlign: 'justify',
+        hyphens: 'auto',
         display: '-webkit-box',
         WebkitLineClamp: 2,
         WebkitBoxOrient: 'vertical',
@@ -274,6 +303,7 @@ window.__ModuleLoader__.load({
       input: {
         flex: '1 1 220px',
         minWidth: 0,
+        boxSizing: 'border-box',
         height: 34,
         padding: '0 10px',
         borderRadius: 9,
@@ -305,13 +335,16 @@ window.__ModuleLoader__.load({
       small: { height: 32, padding: '0 12px' },
       off: { opacity: 0.55, cursor: 'default' },
       chip: {
+        boxSizing: 'border-box',
         display: 'inline-flex',
         alignItems: 'center',
         gap: 6,
-        padding: '3px 9px',
-        borderRadius: 999,
-        fontSize: 12,
-        lineHeight: '17px',
+        height: 32,
+        padding: '0 12px',
+        borderRadius: 10,
+        fontSize: 12.5,
+        fontWeight: 600,
+        lineHeight: 1,
         border: '1px solid var(--dsw-alias-border-l2)',
         background: 'var(--dsw-alias-bg-layer-2)',
         color: 'var(--dsw-alias-label-secondary)',
@@ -334,27 +367,33 @@ window.__ModuleLoader__.load({
       },
       dot: (color) => ({ flex: 'none', width: 6, height: 6, borderRadius: '50%', background: color }),
       badgeOn: {
+        boxSizing: 'border-box',
         display: 'inline-flex',
         alignItems: 'center',
-        padding: '2px 8px',
-        borderRadius: 999,
-        fontSize: 12,
-        lineHeight: '17px',
+        height: 32,
+        padding: '0 12px',
+        borderRadius: 10,
+        fontSize: 12.5,
+        fontWeight: 600,
+        lineHeight: 1,
         border: '1px solid color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, transparent)',
         background: 'color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent)',
       },
       badgeOff: {
+        boxSizing: 'border-box',
         display: 'inline-flex',
         alignItems: 'center',
-        padding: '2px 8px',
-        borderRadius: 999,
-        fontSize: 12,
-        lineHeight: '17px',
+        height: 32,
+        padding: '0 12px',
+        borderRadius: 10,
+        fontSize: 12.5,
+        fontWeight: 600,
+        lineHeight: 1,
         border: '1px solid var(--dsw-alias-border-l2)',
         background: 'var(--dsw-alias-bg-layer-2)',
       },
-      hint: { fontSize: 12, lineHeight: '17px', color: 'var(--dsw-alias-label-secondary)' },
-      notice: { fontSize: 12, lineHeight: '17px', color: 'var(--dsw-alias-label-primary)' },
+      hint: { fontSize: 12, lineHeight: '17px', color: 'var(--dsw-alias-label-secondary)', textAlign: 'justify', hyphens: 'auto' },
+      notice: { fontSize: 12, lineHeight: '17px', color: 'var(--dsw-alias-label-primary)', textAlign: 'justify', hyphens: 'auto' },
       table: { width: '100%', borderCollapse: 'collapse', fontSize: 12.5, marginTop: 2, minWidth: 320 },
       th: {
         textAlign: 'left',
@@ -383,6 +422,8 @@ window.__ModuleLoader__.load({
         fontSize: 12,
         lineHeight: 1.5,
         padding: '10px 12px',
+        textAlign: 'justify',
+        hyphens: 'auto',
         borderRadius: 10,
         border: '1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 40%, transparent)',
         background: 'color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent)',
@@ -397,6 +438,8 @@ window.__ModuleLoader__.load({
         fontSize: 12.5,
         lineHeight: 1.6,
         color: 'var(--dsw-alias-label-secondary)',
+        textAlign: 'justify',
+        hyphens: 'auto',
       },
       step: { padding: '2px 0' },
       link: { color: 'var(--dsw-alias-brand-primary)', fontSize: 12.5, textDecoration: 'underline' },
@@ -699,6 +742,8 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 className: 'is-secondary',
                 style: { ...S.secondary, ...S.small, ...(refreshing ? S.off : {}) },
+                title: t('refreshTitle'),
+                'aria-label': t('refreshTitle'),
                 disabled: refreshing,
                 onClick: () => void reload(),
               }, refreshing ? t('refreshing') : t('refresh')),
@@ -717,6 +762,7 @@ window.__ModuleLoader__.load({
                 type: 'password',
                 autoComplete: 'off',
                 spellCheck: false,
+                title: t('inputTitle'),
                 placeholder: snapshot.configured ? t('placeholderSet') : t('placeholderUnset'),
                 value: draft,
                 disabled: busy || !snapshot.writable,
@@ -728,6 +774,8 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 className: 'is-primary',
                 style: button('primary', busy || draft.trim().length === 0),
+                title: t('saveTitle'),
+                'aria-label': t('saveTitle'),
                 disabled: busy || draft.trim().length === 0,
                 onClick: () => void submit(),
               }, busy ? t('saving') : t('save')),
@@ -736,6 +784,8 @@ window.__ModuleLoader__.load({
                     type: 'button',
                     className: 'is-danger',
                     style: button('danger', busy),
+                    title: t('clearTitle'),
+                    'aria-label': t('clearTitle'),
                     disabled: busy,
                     onClick: () => void remove(),
                   }, t('clear'))
@@ -762,6 +812,8 @@ window.__ModuleLoader__.load({
                     type: 'button',
                     className: 'is-secondary',
                     style: button('secondary', busy),
+                    title: t('checkTitle'),
+                    'aria-label': t('checkTitle'),
                     disabled: busy,
                     onClick: () => void verify(),
                   }, t('again')),
@@ -796,6 +848,8 @@ window.__ModuleLoader__.load({
                     type: 'button',
                     className: 'is-secondary',
                     style: button('secondary', snapshot.updating),
+                    title: t('updateButtonTitle'),
+                    'aria-label': t('updateButtonTitle'),
                     disabled: snapshot.updating,
                     onClick: () => void runUpdate(),
                   }, snapshot.updating ? t('updateStarting') : t('updateButton'))
@@ -857,6 +911,7 @@ window.__ModuleLoader__.load({
               href: 'https://github.com/settings/personal-access-tokens/new',
               target: '_blank',
               rel: 'noreferrer noopener',
+              title: t('linkTitle'),
             }, t('openGithub')),
           ),
           h(
@@ -874,7 +929,167 @@ window.__ModuleLoader__.load({
         );
       }
 
+      /** Прокручиваемая оболочка main-панели: страница плагина в своей вкладке. */
+      const PANEL_SCROLL = {
+        flex: '1 1 auto',
+        width: '100%',
+        height: '100%',
+        minHeight: 0,
+        maxHeight: '100%',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        overscrollBehavior: 'contain',
+        boxSizing: 'border-box',
+        background: 'var(--dsw-alias-bg-base)',
+        color: 'var(--dsw-alias-label-primary)',
+      };
+
+      /** Главная панель плагина: тот же экран доступа, без обвязки плагин-менеджера. */
+      function GithubPanelPage() {
+        return h(
+          'div',
+          { style: PANEL_SCROLL, 'data-dsgh-panel': 'panel' },
+          h(GithubCard, {}),
+        );
+      }
+
+      /** Иконка строки левой панели: эмодзи в размер, который просит хост. */
+      function PanelIcon(props) {
+        const requested = Number(props?.size);
+        const size = Number.isFinite(requested) && requested > 0 ? requested : 16;
+        return h(
+          'span',
+          {
+            'data-dsgh-icon': 'sidebar',
+            'aria-hidden': true,
+            style: {
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: size,
+              height: size,
+              fontSize: Math.round(size * 0.95),
+              lineHeight: 1,
+            },
+          },
+          PANEL_EMOJI,
+        );
+      }
+
+      /** Закреплена ли панель: состояние ведёт «Оформление интерфейса» (dsh-polish). */
+      function readPanelPinned() {
+        try {
+          const storage = typeof window !== 'undefined' && window ? window.localStorage : undefined;
+          if (storage === null || storage === undefined || typeof storage.getItem !== 'function') return true;
+          const raw = storage.getItem(PANEL_STATE_KEY);
+          if (raw === null || raw === '') return true;
+          const state = JSON.parse(raw);
+          if (state === null || typeof state !== 'object' || !Array.isArray(state.pinned)) return true;
+          return state.pinned.includes(PANEL_STATE_ID) || state.pinned.includes(PANEL_ID);
+        } catch {
+          return true;
+        }
+      }
+
+      /**
+       * main-панель регистрируется всегда (она есть и в меню «Ещё»), строка
+       * `sidebar.panellist` — только когда панель закреплена. Событие
+       * `dsh-polish:panels-changed` приходит из «Оформления» после закрепления/
+       * открепления и перерегистрирует строку.
+       */
+      function setupPluginPanel() {
+        const disposers = [];
+        try {
+          const dispose = ctx.slots.inject('main', () =>
+            ctx.slots.register({ name: 'main', key: PANEL_ID }, GithubPanelPage),
+          );
+          if (typeof dispose === 'function') disposers.push(dispose);
+        } catch (error) {
+          console.error('[github-safe] main-панель недоступна:', error);
+        }
+
+        let disposeSidebar = null;
+        const syncSidebar = () => {
+          if (!readPanelPinned()) {
+            if (disposeSidebar === null) return;
+            const dispose = disposeSidebar;
+            disposeSidebar = null;
             try {
+              dispose();
+            } catch (error) {
+              console.error('[github-safe] не удалось снять строку левой панели:', error);
+            }
+            return;
+          }
+          if (disposeSidebar !== null) return;
+          try {
+            let dispose = null;
+            const outer = ctx.slots.inject('sidebar.panellist', () => {
+              dispose = ctx.slots.register(
+                {
+                  name: 'sidebar.panellist',
+                  id: PANEL_ID,
+                  order: PANEL_ORDER,
+                  label: () => t('panelLabel'),
+                  locale: NS,
+                },
+                PanelIcon,
+              );
+              return dispose;
+            });
+            disposeSidebar = typeof dispose === 'function' ? dispose : outer;
+          } catch (error) {
+            disposeSidebar = null;
+            console.error('[github-safe] строка левой панели недоступна:', error);
+          }
+        };
+        syncSidebar();
+
+        const onPanelsChanged = () => syncSidebar();
+        const onStorage = (event) => {
+          if (event?.key === undefined || event.key === null || event.key === PANEL_STATE_KEY) syncSidebar();
+        };
+        try {
+          if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+            window.addEventListener(PANELS_CHANGED_EVENT, onPanelsChanged);
+            window.addEventListener('storage', onStorage);
+          }
+        } catch {
+          // нет window в офлайн-проверках — панель работает без событий
+        }
+
+        return () => {
+          try {
+            window.removeEventListener(PANELS_CHANGED_EVENT, onPanelsChanged);
+            window.removeEventListener('storage', onStorage);
+          } catch {
+            // окно уже недоступно
+          }
+          if (disposeSidebar !== null) {
+            const dispose = disposeSidebar;
+            disposeSidebar = null;
+            try {
+              dispose();
+            } catch {
+              // плагин уже выгружен
+            }
+          }
+          for (const dispose of disposers.reverse()) {
+            try {
+              dispose();
+            } catch {
+              // плагин уже выгружен
+            }
+          }
+        };
+      }
+      try {
+        ctx.effect(() => setupPluginPanel(), 'github-safe: left panel');
+      } catch (error) {
+        console.error('[github-safe] панель в левой панели недоступна:', error);
+      }
+
+      try {
         ctx.slots.inject('plugins.detail.section', () =>
           ctx.slots.register(
             {
