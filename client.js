@@ -56,8 +56,11 @@ window.__ModuleLoader__.load({
       placeholderUnset: 'github_pat_…',
       save: 'Save',
       saving: 'Saving…',
-      clear: 'Remove token',
-      cleared: 'Token removed. GitHub tools are unavailable until a new one is stored.',
+    clear: 'Remove token',
+    cleared: 'Token removed. GitHub tools are unavailable until a new one is stored.',
+    confirmClear: 'Remove the saved token? The assistant will lose GitHub access until you save a new token.',
+    confirmClearYes: 'Yes, remove',
+    confirmClearNo: 'Cancel',
       saved: 'Saved. Applied immediately, no restart needed.',
       failed: 'Could not save the token.',
       checking: 'Checking the token with GitHub…',
@@ -128,8 +131,11 @@ window.__ModuleLoader__.load({
       placeholderUnset: 'github_pat_…',
       save: 'Сохранить',
       saving: 'Сохраняем…',
-      clear: 'Удалить токен',
-      cleared: 'Токен удалён. GitHub-инструменты недоступны, пока не сохранён новый.',
+    clear: 'Удалить токен',
+    cleared: 'Токен удалён. GitHub-инструменты недоступны, пока не сохранён новый.',
+    confirmClear: 'Удалить сохранённый токен? Ассистент потеряет доступ к GitHub, пока вы не сохраните новый токен.',
+    confirmClearYes: 'Да, удалить',
+    confirmClearNo: 'Отмена',
       saved: 'Сохранено. Действует сразу, перезапуск не нужен.',
       failed: 'Не удалось сохранить токен.',
       checking: 'Проверяем токен на GitHub…',
@@ -623,6 +629,7 @@ window.__ModuleLoader__.load({
         const [busy, setBusy] = React.useState(false);
         const [notice, setNotice] = React.useState('');
         const [refreshing, setRefreshing] = React.useState(false);
+        const [confirmClear, setConfirmClear] = React.useState(false);
 
         // The confirmation line is transient: a stale "saved" must not sit on
         // the card forever and read as the current state.
@@ -673,6 +680,7 @@ window.__ModuleLoader__.load({
 
         const remove = async () => {
           if (busy) return;
+          setConfirmClear(false);
           setBusy(true);
           setNotice('');
           const ok = await clear();
@@ -780,18 +788,42 @@ window.__ModuleLoader__.load({
                 onClick: () => void submit(),
               }, busy ? t('saving') : t('save')),
               snapshot.configured
-                ? h('button', {
+                ? (confirmClear
+                  ? h('button', {
+                      type: 'button',
+                      className: 'is-danger',
+                      style: button('danger', busy),
+                      title: t('clearTitle'),
+                      'aria-label': t('confirmClearYes'),
+                      disabled: busy,
+                      onClick: () => void remove(),
+                    }, t('confirmClearYes'))
+                  : h('button', {
                     type: 'button',
                     className: 'is-danger',
                     style: button('danger', busy),
                     title: t('clearTitle'),
                     'aria-label': t('clearTitle'),
                     disabled: busy,
-                    onClick: () => void remove(),
-                  }, t('clear'))
+                    onClick: () => setConfirmClear(true),
+                  }, t('clear')))
+                : null,
+              snapshot.configured && confirmClear
+                ? h('button', {
+                    type: 'button',
+                    className: 'is-secondary',
+                    style: button('secondary', busy),
+                    title: t('confirmClearNo'),
+                    'aria-label': t('confirmClearNo'),
+                    disabled: busy,
+                    onClick: () => setConfirmClear(false),
+                  }, t('confirmClearNo'))
                 : null,
             ),
             h('span', { style: S.hint }, t('storedIn')),
+            confirmClear
+              ? h('span', { style: S.error, role: 'alert' }, t('confirmClear'))
+              : null,
             h(
               'div',
               { style: S.row },
