@@ -197,7 +197,7 @@ test('client: «Удалить токен» сначала спрашивает 
     },
     getComputedStyle: () => ({ backgroundColor: 'rgb(20,20,20)' }),
     console: { error() {}, warn() {}, log() {} },
-    fetch: async () => ({ ok: true, json: async () => ({ ok: true, remaining: 5, update: { status: 'current', installed: 'abc1234', latest: 'abc1234', message: '' } }) }),
+    fetch: async () => ({ ok: true, json: async () => ({ ok: true, remaining: 5, update: { status: 'behind', installed: 'abc1234', latest: 'def5678', message: '' } }) }),
     setTimeout: () => 0,
     clearTimeout: () => {},
   }
@@ -208,6 +208,7 @@ test('client: «Удалить токен» сначала спрашивает 
   })
   const registered = []
   let unsetCalls = 0
+  let failUnset = false
   const ctx = {
     effect: (callback) => { callback(); return () => {} },
     locale: { register() {}, bind: () => (key) => `githubSafe.${key}` },
@@ -219,7 +220,10 @@ test('client: «Удалить токен» сначала спрашивает 
       credentials: {
         describe: async () => ({ value: { GITHUB_TOKEN: { configured: true, writable: true } } }),
         set: async () => {},
-        unset: async () => { unsetCalls += 1 },
+        unset: async () => {
+          unsetCalls += 1
+          if (failUnset) throw new Error('credential store denied removal')
+        },
       },
       $on: () => () => {},
     },
@@ -260,4 +264,36 @@ test('client: «Удалить токен» сначала спрашивает 
   confirm.props.onClick()
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal(unsetCalls, 1, 'подтверждённое удаление вызывает unset')
+  tree = rerender()
+  const cleared = find(tree, (node) => node.props?.role === 'status'
+    && node.props?.['aria-live'] === 'polite'
+    && texts(node).join('') === 'githubSafe.cleared')[0]
+  assert.ok(cleared, 'результат удаления объявляется вежливым live-регионом')
+
+  // Ошибка удаления не должна маскироваться под ошибку сохранения.
+  failUnset = true
+  const removeAgain = find(tree, (node) => node.type === 'button' && node.props?.['aria-label'] === 'githubSafe.clearTitle')[0]
+  removeAgain.props.onClick()
+  tree = rerender()
+  const confirmAgain = find(tree, (node) => node.type === 'button' && node.props?.['aria-label'] === 'githubSafe.confirmClearYes')[0]
+  confirmAgain.props.onClick()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  tree = rerender()
+  assert.equal(unsetCalls, 2)
+  const failed = find(tree, (node) => node.props?.role === 'status'
+    && node.props?.['aria-live'] === 'polite'
+    && texts(node).join('') === 'githubSafe.clearFailed')[0]
+  assert.ok(failed, 'ошибка удаления — отдельный clearFailed в live-регионе')
+  assert.equal(texts(tree).join(' ').includes('githubSafe.failed'), false, 'ошибка сохранения не подставляется')
+
+  // Сообщение об операции обновления тоже доступно как вежливый статус.
+  const update = find(tree, (node) => node.type === 'button' && node.props?.['aria-label'] === 'githubSafe.updateButtonTitle')[0]
+  assert.ok(update, 'кнопка обновления при доступной версии')
+  update.props.onClick()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  tree = rerender()
+  const updated = find(tree, (node) => node.props?.role === 'status'
+    && node.props?.['aria-live'] === 'polite'
+    && texts(node).join('') === 'githubSafe.updateScheduled')[0]
+  assert.ok(updated, 'сообщение обновления объявляется вежливым live-регионом')
 })

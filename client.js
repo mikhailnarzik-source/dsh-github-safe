@@ -63,6 +63,7 @@ window.__ModuleLoader__.load({
     confirmClearNo: 'Cancel',
       saved: 'Saved. Applied immediately, no restart needed.',
       failed: 'Could not save the token.',
+      clearFailed: 'Could not remove the token.',
       checking: 'Checking the token with GitHub…',
       accepted: 'GitHub accepted the token',
       rejected: 'GitHub rejected the token',
@@ -138,6 +139,7 @@ window.__ModuleLoader__.load({
     confirmClearNo: 'Отмена',
       saved: 'Сохранено. Действует сразу, перезапуск не нужен.',
       failed: 'Не удалось сохранить токен.',
+      clearFailed: 'Не удалось удалить токен.',
       checking: 'Проверяем токен на GitHub…',
       accepted: 'GitHub принял токен',
       rejected: 'GitHub отклонил токен',
@@ -685,7 +687,7 @@ window.__ModuleLoader__.load({
           setNotice('');
           const ok = await clear();
           setBusy(false);
-          setNotice(ok ? t('cleared') : t('failed'));
+          setNotice(ok ? t('cleared') : t('clearFailed'));
         };
 
         const steps = [t('step1'), t('step2'), t('step3'), t('step4'), t('step5')];
@@ -851,7 +853,7 @@ window.__ModuleLoader__.load({
                   }, t('again')),
             ),
             snapshot.writable ? null : h('span', { style: S.error }, t('readonly')),
-            notice.length > 0 ? h('span', { style: S.notice }, notice) : null,
+            notice.length > 0 ? h('span', { style: S.notice, role: 'status', 'aria-live': 'polite' }, notice) : null,
           ),
           h(
             'section',
@@ -887,7 +889,7 @@ window.__ModuleLoader__.load({
                   }, snapshot.updating ? t('updateStarting') : t('updateButton'))
                 : null,
             ),
-            snapshot.updateNotice.length > 0 ? h('span', { style: S.hint }, snapshot.updateNotice) : null,
+            snapshot.updateNotice.length > 0 ? h('span', { style: S.hint, role: 'status', 'aria-live': 'polite' }, snapshot.updateNotice) : null,
           ),
           h(
             'section',
